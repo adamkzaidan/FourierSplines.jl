@@ -1,0 +1,101 @@
+# Golub–Welsch for [0,1]: the weights sum to one after the affine change.
+function _gauss(n)
+    β = [i / sqrt(4i^2 - 1) for i in 1:(n - 1)]
+    J = SymTridiagonal(zeros(n), β)
+    λ, Q = eigen(J)
+    return (λ .+ 1) ./ 2, Q[1,:].^2
+end
+
+function _local_basis(V, a, b, ξ)
+    e = searchsortedlast(V.mesh, a)
+    h = V.mesh[e+1] - V.mesh[e]
+    # Transform reference coordinates directly between elements. Forming the
+    # physical quadrature points first loses digits on narrow shifted meshes.
+    q = @. (a - V.mesh[e]) / h + ξ * ((b - a) / h)
+    B = reduce(hcat, [_basis(V.reference, t, false) for t in q])
+    return (e - 1) * degree(V), B
+end
+
+# Rows are test functions from W, columns are trial functions from V.
+# On a common subelement the polynomial degree is at most p + q.
+function _cross_mass(W, V)
+    _same_domain(W, V)
+    mesh = W.mesh == V.mesh ? W.mesh : sort!(union(W.mesh, V.mesh))
+    ξ, weights = _gauss(cld(degree(W) + degree(V) + 1, 2))
+    rows, cols, values = Int[], Int[], Float64[]
+    for e in 1:(length(mesh) - 1)
+        a, b = mesh[e], mesh[e+1]
+        i₀, BW = _local_basis(W, a, b, ξ)
+        j₀, BV = W == V ? (i₀, BW) : _local_basis(V, a, b, ξ)
+        M = BW * Diagonal(weights) * transpose(BV)
+        for j in axes(M, 2), i in axes(M, 1)
+            push!(rows, i₀ + i)
+            push!(cols, j₀ + j)
+            push!(values, (b - a) * M[i,j])
+        end
+    end
+    return sparse(rows, cols, values, dimension(W), dimension(V))
+end
+
+"""
+    mass_matrix(V)
+
+Sparse L² Gram matrix of the nodal basis. Element quadrature integrates basis
+products exactly up to roundoff. Overlapping endpoint contributions are summed.
+"""
+function mass_matrix(V::SplineSpace)
+    M = _cross_mass(V, V)
+    return (M + transpose(M)) / 2
+end
+
+function _project(u, W)
+    # One positive-definite factorization for all Fourier modes.
+    B = _cross_mass(W, u.V)
+    factor = cholesky(Symmetric(mass_matrix(W)))
+    return factor \ (B * u.coeffs)
+end
+
+"""
+    project(u, W)
+
+L²-orthogonal projection onto a new spline space on the same domain.
+The cross-mass matrix uses Gaussian quadrature on the common refinement.
+Fourier modes are projected independently with their bandwidth unchanged.
+"""
+project(s::Spline, W::SplineSpace) = s.V == W ? s : Spline(W, _project(s, W))
+project(u::FourierSpline, W::SplineSpace) = u.V == W ? u : FourierSpline(W, _project(u, W))
+
+function LinearAlgebra.dot(s::Spline, r::Spline)
+    return dot(s.coeffs, _cross_mass(s.V, r.V) * r.coeffs)
+end
+
+function LinearAlgebra.dot(u::FourierSpline, v::FourierSpline)
+    N = min(bandwidth(u), bandwidth(v))
+    a = view(u.coeffs, :, _column(u, -N):_column(u, N))
+    b = view(v.coeffs, :, _column(v, -N):_column(v, N))
+    return dot(a, _cross_mass(u.V, v.V) * b)
+end
+
+function LinearAlgebra.norm(u::Union{Spline,FourierSpline})
+    # Scale before squaring, just as for a Euclidean vector norm.
+    scale = maximum(abs, u.coeffs)
+    iszero(scale) && return float(scale)
+    v = u / scale
+    return scale * sqrt(real(dot(v, v)))
+end
+
+"""
+    integrate(s)
+    integrate(u)
+
+Integrate a spline over its interval, or a Fourier spline over the interval
+and one period in θ. Only the zero mode contributes to the latter.
+"""
+function integrate(s::Spline)
+    # The nodal basis partitions unity, so column sums integrate each basis function.
+    return sum(mass_matrix(s.V) * s.coeffs)
+end
+integrate(u::FourierSpline) = integrate(u[:, 0])
+
+"""Integrate over the full spline interval at a fixed phase in turns."""
+integrate_t(u::FourierSpline, θ::Real) = integrate(u(θ))

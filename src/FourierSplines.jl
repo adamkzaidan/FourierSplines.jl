@@ -1,14 +1,16 @@
 module FourierSplines
-import LinearAlgebra
 
-include("Knots.jl")
-include("Splines.jl")
-export Spline, Knots, knots, coefficients, degree, order, dimension, evaluate, FourierSpline, truncate, indices
+using LinearAlgebra
+using SparseArrays
 
-include("FourierSplinesClass.jl")
-export FourierSpline, truncate
+export SplineSpace, Spline, FourierSpline, SplineOperator
+export nodes, breaks, degree, dimension, coefficients, space, modes, bandwidth
+export interpolate, resample, project, truncate_modes, projected_product
+export dt, dtheta, integrate, integrate_t, isrealvalued, mass_matrix
 
-include("LinAlgExt.jl")
-export SplineLinOp, norm, inv, det
+include("splines.jl")
+include("fourier.jl")
+include("projection.jl")
+include("operators.jl")
 
 end
