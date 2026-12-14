@@ -20,18 +20,35 @@ end
 # On a common subelement the polynomial degree is at most p + q.
 function _cross_mass(W, V)
     _same_domain(W, V)
-    mesh = W.mesh == V.mesh ? W.mesh : sort!(union(W.mesh, V.mesh))
+    aligned = W.mesh == V.mesh
+    mesh = aligned ? W.mesh : sort!(union(W.mesh, V.mesh))
     ξ, weights = _gauss(cld(degree(W) + degree(V) + 1, 2))
-    rows, cols, values = Int[], Int[], Float64[]
+    count = (length(mesh) - 1) * (degree(W) + 1) * (degree(V) + 1)
+    rows, cols = Vector{Int}(undef, count), Vector{Int}(undef, count)
+    values = Vector{Float64}(undef, count)
+    # With aligned breakpoints, each element uses the same reference matrix.
+    if aligned
+        a, b = mesh[1], mesh[2]
+        _, BW = _local_basis(W, a, b, ξ)
+        _, BV = _local_basis(V, a, b, ξ)
+        reference = BW * Diagonal(weights) * transpose(BV)
+    end
+    n = 0
     for e in 1:(length(mesh) - 1)
         a, b = mesh[e], mesh[e+1]
-        i₀, BW = _local_basis(W, a, b, ξ)
-        j₀, BV = W == V ? (i₀, BW) : _local_basis(V, a, b, ξ)
-        M = BW * Diagonal(weights) * transpose(BV)
+        if aligned
+            i₀, j₀ = (e - 1) * degree(W), (e - 1) * degree(V)
+            M = reference
+        else
+            i₀, BW = _local_basis(W, a, b, ξ)
+            j₀, BV = _local_basis(V, a, b, ξ)
+            M = BW * Diagonal(weights) * transpose(BV)
+        end
         for j in axes(M, 2), i in axes(M, 1)
-            push!(rows, i₀ + i)
-            push!(cols, j₀ + j)
-            push!(values, (b - a) * M[i,j])
+            n += 1
+            rows[n] = i₀ + i
+            cols[n] = j₀ + j
+            values[n] = (b - a) * M[i,j]
         end
     end
     return sparse(rows, cols, values, dimension(W), dimension(V))

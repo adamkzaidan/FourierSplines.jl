@@ -9,13 +9,17 @@ a phase slice, and `u(θ,t)` for a point value.
 struct FourierSpline{T<:Number}
     V::SplineSpace
     coeffs::Matrix{T}
-    function FourierSpline(V::SplineSpace, C::AbstractMatrix{T}) where {T<:Number}
+    # Only internal kernels hand over a fresh, unaliased result matrix.
+    function FourierSpline(V::SplineSpace, C::Matrix{T}, ::Val{:owned}) where {T<:Number}
         size(C, 1) == dimension(V) || throw(DimensionMismatch("need one row per node"))
         isodd(size(C, 2)) || throw(DimensionMismatch("need 2N+1 columns ordered -N:N"))
         isconcretetype(T) || throw(ArgumentError("use a concrete numeric coefficient type"))
-        new{T}(V, Matrix{T}(C))
+        new{T}(V, C)
     end
 end
+
+FourierSpline(V::SplineSpace, C::AbstractMatrix{T}) where {T<:Number} =
+    FourierSpline(V, Matrix{T}(C), Val(:owned))
 
 space(u::FourierSpline) = u.V
 coefficients(u::FourierSpline) = copy(u.coeffs)
@@ -46,7 +50,7 @@ function interpolate(f, V::SplineSpace, N::Integer; samples::Integer=_ncols(N))
     phases = (0:(samples - 1)) ./ samples
     data = [f(θ, x) for x in V.grid, θ in phases]
     F = [cispi(-2k * θ) / samples for θ in phases, k in -Int(N):Int(N)]
-    return FourierSpline(V, data * F)
+    return FourierSpline(V, data * F, Val(:owned))
 end
 
 function _phase(θ)
@@ -107,7 +111,7 @@ function resample(u::FourierSpline, W::SplineSpace)
             C[i,j] = _evaluate(view(u.coeffs, :, j), k, b)
         end
     end
-    return FourierSpline(W, C)
+    return FourierSpline(W, C, Val(:owned))
 end
 
 Base.:*(a::Number, u::FourierSpline) = FourierSpline(u.V, a .* u.coeffs)
@@ -124,7 +128,7 @@ function Base.:+(u::FourierSpline, v::FourierSpline)
         offset = N - bandwidth(w)
         C[:, offset .+ axes(w.coeffs, 2)] .+= w.coeffs
     end
-    return FourierSpline(W, C)
+    return FourierSpline(W, C, Val(:owned))
 end
 Base.:-(u::FourierSpline, v::FourierSpline) = u + (-v)
 
@@ -139,7 +143,7 @@ function _convolve(u, v, N)
             @views C[:, k+l+N+1] .+= A[:, j] .* B[:, h]
         end
     end
-    return FourierSpline(u.V, C)
+    return FourierSpline(u.V, C, Val(:owned))
 end
 
 function Base.:*(u::FourierSpline, v::FourierSpline)
