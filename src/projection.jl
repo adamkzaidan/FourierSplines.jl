@@ -65,11 +65,18 @@ function mass_matrix(V::SplineSpace)
     return (M + transpose(M)) / 2
 end
 
-function _project(u, W)
+function _mass_solve(V, rhs)
+    # CHOLMOD can silently convert a BigFloat right-hand side to Float64.
+    eltype(rhs) in (Float64, ComplexF64) ||
+        throw(ArgumentError("sparse mass solves require Float64 or ComplexF64 data after promotion"))
     # One positive-definite factorization for all Fourier modes.
+    factor = cholesky(Symmetric(mass_matrix(V)))
+    return factor \ rhs
+end
+
+function _project(u, W)
     B = _cross_mass(W, u.V)
-    factor = cholesky(Symmetric(mass_matrix(W)))
-    return factor \ (B * u.coeffs)
+    return _mass_solve(W, B * u.coeffs)
 end
 
 """
@@ -78,6 +85,7 @@ end
 L²-orthogonal projection onto a new spline space on the same domain.
 The cross-mass matrix uses Gaussian quadrature on the common refinement.
 Fourier modes are projected independently with their bandwidth unchanged.
+Sparse mass solves require Float64 or ComplexF64 data after promotion.
 """
 project(s::Spline, W::SplineSpace) = s.V == W ? s : Spline(W, _project(s, W))
 project(u::FourierSpline, W::SplineSpace) = u.V == W ? u : FourierSpline(W, _project(u, W))

@@ -5,6 +5,7 @@ A linear map from `V` to `W` with nodal matrix `A`. Application to a
 Fourier spline acts independently on all modes. The adjoint `L'` and
 `opnorm(L)` use the continuous L² metric, while `Matrix(L)` exposes
 coordinates. Backslash solves square systems only.
+The adjoint uses a sparse mass solve with Float64 or ComplexF64 data.
 """
 struct SplineOperator{M<:AbstractMatrix}
     domain::SplineSpace
@@ -58,9 +59,8 @@ Base.:(\)(L::SplineOperator, u::FourierSpline) = FourierSpline(L.domain, _solve(
 
 function Base.adjoint(L::SplineOperator)
     # For c* M_V A† d = (A c)* M_W d, solve M_V A† = A* M_W.
-    factor = cholesky(Symmetric(mass_matrix(L.domain)))
     rhs = Matrix(adjoint(L.matrix) * mass_matrix(L.codomain))
-    return SplineOperator(L.codomain, L.domain, factor \ rhs)
+    return SplineOperator(L.codomain, L.domain, _mass_solve(L.domain, rhs))
 end
 
 function LinearAlgebra.opnorm(L::SplineOperator, p::Real=2)
