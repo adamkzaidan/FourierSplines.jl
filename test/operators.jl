@@ -32,4 +32,5 @@
     @test_throws DimensionMismatch L \ y
     @test_throws DimensionMismatch B \ x
     @test_throws ArgumentError opnorm(L, 1)
+    @test_throws ArgumentError adjoint(SplineOperator(V, W, Complex{BigFloat}.(A)))
 end

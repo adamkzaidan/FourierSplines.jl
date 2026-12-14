@@ -82,6 +82,9 @@ end
     @test_throws DimensionMismatch projected_product(a, b)
     @test_throws DimensionMismatch project(s, SplineSpace([0, 2]))
     @test_throws DimensionMismatch s * Spline(SplineSpace([0, 2]), [1, 2])
+    @test coefficients(project(Spline(V, ComplexF32[1+im, 1-im]), W)) ≈
+          1 .+ im .* (1 .- 2 .* nodes(W))
+    @test_throws ArgumentError project(Spline(V, BigFloat[1, 2]), W)
 end
 
 @testset "Interpolation convergence under h-refinement" begin
