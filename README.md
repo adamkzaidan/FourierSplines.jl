@@ -87,6 +87,10 @@ The spline basis is nodal, with shared element endpoints and no enforced continu
 
 This development version replaces the prototype API. Mesh and quadrature arithmetic use Float64. Sampled nonlinear expressions can alias. Repeated exact products can grow expensive, and the operator norm uses dense factorizations. The harmonic experiment evaluates an analytic solution and its approximations. It does not solve a general boundary-value problem.
 
-Adam Zaidan created the original Julia package in 2023. The redesign after `43ffc4a` includes substantial AI-assisted implementation, tests, experiments and documentation by OpenAI Codex. [MIT license](LICENSE).
-
 Background reading includes the [Poisson kernel](https://mathworld.wolfram.com/PoissonKernel.html), [Fourier interpolation and aliasing](https://people.maths.ox.ac.uk/trefethen/trigpaper.pdf) and [Gaussian quadrature](https://dlmf.nist.gov/3.5).
+
+## Credits
+
+Adam Zaidan created FourierSplines.jl in 2023 and directed its redesign in collaboration with OpenAI Codex. Codex contributed to the numerical algorithms, implementation, tests, computational experiments and documentation.
+
+Released under the [MIT license](LICENSE).

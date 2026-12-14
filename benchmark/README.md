@@ -22,7 +22,7 @@ The script checks the direct output against restriction of the enlarged product,
 
 ## Measurements
 
-Julia 1.13.4 on Windows x64, Intel Core Ultra X7 358H, BenchmarkTools 1.8.0 and FFTW.jl 1.10.0, with one Julia compute thread and one thread each for FFTW and BLAS. Each closure ran once before measurement. BenchmarkTools recorded up to 101 single-evaluation samples with a 0.6 second limit per trial. The timing columns give the first complete run after the allocation changes in `cbacbac`. The last column spans the ratios of trial medians over three independent Julia processes. On this shared machine absolute times varied substantially. The ranges describe these runs and carry no statistical confidence guarantee.
+Julia 1.13.4 on Windows x64, Intel Core Ultra X7 358H, BenchmarkTools 1.8.0 and FFTW.jl 1.10.0, with one Julia compute thread and one thread each for FFTW and BLAS. Each closure ran once before measurement. BenchmarkTools recorded up to 101 single-evaluation samples with a 0.6 second limit per trial. The timing columns give the first complete run after the allocation changes in `cbacbac`. The last column spans the ratios of trial medians over three independent Julia processes. Absolute times varied with machine load. The ranges describe these runs and carry no statistical confidence guarantee.
 
 ### Fourier refinement at 65 spline nodes
 
