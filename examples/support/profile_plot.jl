@@ -22,6 +22,8 @@ function write_profile(path, reference, uniform, graded, counts, errors, δ)
             emit("""<polyline points="$points" stroke="$color" fill="none" stroke-width="$width" stroke-linejoin="round" stroke-dasharray="$dash"/>""")
         end
         function marker(x, y, color)
+            # As for the paths, suppress subpixel roundoff across machines.
+            x, y = round(x; digits=2), round(y; digits=2)
             if color == rust
                 emit("""<rect x="$(x-4)" y="$(y-4)" width="8" height="8" fill="white" stroke="$color" stroke-width="2.5"/>""")
             else
