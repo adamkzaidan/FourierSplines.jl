@@ -124,6 +124,13 @@ function _stencil(V, t, derivative)
     if V.grid[j] == t
         x = V.reference[j-k+1]
     end
+    # Closed forms avoid allocating a weight vector for the two common cases.
+    if degree(V) == 1
+        return k, derivative ? (-1 / h, 1 / h) : (1 - x, x)
+    elseif degree(V) == 2
+        derivative && return k, ((4x - 3) / h, (4 - 8x) / h, (4x - 1) / h)
+        return k, ((1 - x) * (1 - 2x), 4x * (1 - x), x * (2x - 1))
+    end
     b = _basis(V.reference, x, derivative)
     derivative && (b ./= h)
     return k, b
@@ -137,7 +144,10 @@ function _evaluate(c, k, b)
     return v
 end
 
-(s::Spline)(t::Real) = _evaluate(s.coeffs, _stencil(s.V, t, false)...)
+function (s::Spline)(t::Real)
+    k, b = _stencil(s.V, t, false)
+    return _evaluate(s.coeffs, k, b)
+end
 
 """
     dt(s, t)
@@ -146,7 +156,10 @@ end
 Evaluate the piecewise derivative in the spline variable. Take the right
 derivative at interior knots and the left derivative at the final endpoint.
 """
-dt(s::Spline, t::Real) = _evaluate(s.coeffs, _stencil(s.V, t, true)...)
+function dt(s::Spline, t::Real)
+    k, b = _stencil(s.V, t, true)
+    return _evaluate(s.coeffs, k, b)
+end
 
 """
     interpolate(f, V)
