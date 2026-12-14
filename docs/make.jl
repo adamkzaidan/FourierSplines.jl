@@ -36,6 +36,8 @@ function reference(io)
         for sym in syms
             doc = Base.Docs.doc(Base.Docs.Binding(FourierSplines, sym))
             body = rstrip(sprint(show, MIME("text/markdown"), doc))
+            # Julia 1.10 renders the leading signature without a language tag.
+            body = replace(body, r"^```\n" => "```julia\n")
             occursin("No documentation found", body) && error("Missing docstring for $sym")
             println(io, "\n### `$sym`\n\n$body")
         end
